@@ -6,8 +6,9 @@ import hashlib
 import requests
 import streamlit as st
 import torch
-from PIL import Image
+from PIL import Image, ImageOps
 from transformers import AutoImageProcessor, AutoModelForImageClassification
+from streamlit_back_camera_input import back_camera_input
 
 
 MODEL_ID = "skshmjn/Pokemon-classifier-gen9-1025"
@@ -75,14 +76,21 @@ def get_pokemon(dex_id: int):
 
 def identify(image: Image.Image):
     processor, model = load_model()
-    inputs = processor(images=image.convert("RGB"), return_tensors="pt")
+    image = ImageOps.exif_transpose(image).convert("RGB")
+    width, height = image.size
+    side = max(1, int(min(width, height) * 0.72))
+    left = max(0, (width - side) // 2)
+    top = max(0, (height - side) // 2)
+    closeup = image.crop((left, top, min(width, left + side), min(height, top + side)))
+    inputs = processor(images=[image, closeup], return_tensors="pt")
     with torch.inference_mode():
-        scores = torch.softmax(model(**inputs).logits[0], dim=-1)
+        logits = model(**inputs).logits
+        scores = torch.softmax(logits, dim=-1).mean(dim=0)
         values, indices = torch.topk(scores, k=5)
     return list(zip(values.tolist(), indices.tolist()))
 
 
-camera_photo = st.camera_input("포켓몬을 사진으로 찍어 보세요")
+camera_photo = back_camera_input(height=360, width=700, key="pokemon_rear_camera")
 uploaded_photo = st.file_uploader("또는 앨범에서 사진 고르기", type=["jpg", "jpeg", "png", "webp"])
 chosen_photo = camera_photo if camera_photo is not None else uploaded_photo
 
@@ -118,6 +126,8 @@ if matches and chosen_photo is not None and st.session_state.get("pokemon_photo_
             """, unsafe_allow_html=True)
         except (requests.RequestException, KeyError, ValueError):
             st.info(f"후보 {rank}: 전국도감 No. {dex_id:04d} · 도감 정보를 불러오지 못했어요.")
+
+st.caption("후면 카메라를 우선 사용합니다. 포켓몬을 화면 가운데 크게 담으면 더 잘 찾을 수 있어요.")
 
 st.markdown("""
 <div class="info-card">📸 포켓몬 그림이나 피규어를 밝고 선명하게 찍어 주세요. 실제 장난감 사진은 인식이 어려울 수 있어요.<br>

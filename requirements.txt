@@ -3,3 +3,4 @@ transformers>=4.45,<5.0
 torch>=2.2
 Pillow>=10.0
 requests>=2.31
+streamlit-back-camera-input>=0.1.1
