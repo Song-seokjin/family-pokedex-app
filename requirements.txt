@@ -1,0 +1,5 @@
+streamlit>=1.40,<2.0
+transformers>=4.45,<5.0
+torch>=2.2
+Pillow>=10.0
+requests>=2.31
